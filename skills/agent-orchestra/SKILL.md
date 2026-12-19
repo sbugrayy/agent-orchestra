@@ -186,11 +186,16 @@ detail in [references/workflow.md](references/workflow.md). In short:
    `.orchestra/tasks/<id>.json`, then run:
 
    ```bash
-   agy -p "Read .orchestra/tasks/<id>.json and carry out that task exactly. Do not run any terminal commands; only read and write files." --model gemini-3.8-flash-high --new-project --mode accept-edits
+   agy -p "Read .orchestra/tasks/<id>.json and carry out that task exactly. Do not run any terminal commands; only read and write files." --model <model-id> --new-project --mode accept-edits
    ```
 
-   Always `--new-project`. Allow up to 10 minutes. Pick the model from
-   `agy models`; Flash models are faster and were more accurate than Pro.
+   Always `--new-project`. Allow up to 10 minutes. Replace `<model-id>` with
+   an ID from `agy models`, for example `gemini-4-neon-high`. Model names
+   change often, so never copy one from an old brief; pick from the list and
+   prefer one that has worked in this project before. Flags checked with
+   agy 1.6.1: `-p`, `--model`, `--new-project`, `--mode accept-edits|plan`,
+   `--output-format text|json|stream-json`. `--output-format json` also
+   reports duration and token usage.
 3. Review: only allowed files changed, the diff matches the report, lint and
    tests pass, untested paths checked.
 4. For big files: `opencode run --agent analyst -f <file> "<what to extract>"`.
