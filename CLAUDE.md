@@ -28,8 +28,10 @@ tests/                   # node:test ile script testleri
 Doğrulanmış gerçekler (OpenCode 1.19.0 ile denendi): ajan dosyası
 `.opencode/agent/analyst.md` olarak tanınıyor, `permission` haritasında
 `"*": deny` ve ardından okuma izinleri çalışıyor, `opencode run --agent <ad>`
-geçerli. `agy` bu ortamda kurulamıyor; bayrakları yazıdaki çalışan çağrıya
-dayanıyor, kullanıcıya `agy --help` ile doğrulatılıyor.
+geçerli. `agy` bulut ortamında kurulamıyor. Bayraklar Buğra'nın PC'sinde agy 1.6.1 ile
+doğrulandı (19.12.2026): `-p`, `--model`, `--new-project`,
+`--mode accept-edits|plan`, `--output-format text|json|stream-json`. Model
+adları sık değişiyor; skill sabit ad yerine `agy models` listesinden seçtiriyor.
 
 ## Kurallar
 

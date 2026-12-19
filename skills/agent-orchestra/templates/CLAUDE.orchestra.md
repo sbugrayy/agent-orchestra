@@ -35,10 +35,11 @@ Keep architecture, planning, reviews and tests for yourself.
 3. Run agy from the project root with a long timeout (up to 10 minutes):
 
    ```bash
-   agy -p "Read .orchestra/tasks/<id>.json and carry out that task exactly. Do not run any terminal commands; only read and write files." --model gemini-3.8-flash-high --new-project --mode accept-edits
+   agy -p "Read .orchestra/tasks/<id>.json and carry out that task exactly. Do not run any terminal commands; only read and write files." --model <model-id> --new-project --mode accept-edits
    ```
 
-   Always pass `--new-project`: agy keeps a project memory that can lock onto
+   Replace `<model-id>` with an ID from `agy models`, for example
+   `gemini-4-neon-high`. Always pass `--new-project`: agy keeps a project memory that can lock onto
    another project. If the output is empty, it is a permission problem, not
    the model: rerun with `--output-format stream-json` to see which tool was
    blocked.

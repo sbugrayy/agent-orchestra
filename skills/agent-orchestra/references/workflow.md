@@ -42,7 +42,7 @@ the context is never lost in shell quoting, and the brief stays as a record.
 ## Calling agy
 
 ```bash
-agy -p "Read .orchestra/tasks/<id>.json and carry out that task exactly. Do not run any terminal commands; only read and write files." --model gemini-3.8-flash-high --new-project --mode accept-edits
+agy -p "Read .orchestra/tasks/<id>.json and carry out that task exactly. Do not run any terminal commands; only read and write files." --model <model-id> --new-project --mode accept-edits
 ```
 
 - Run from the project root.
@@ -50,7 +50,11 @@ agy -p "Read .orchestra/tasks/<id>.json and carry out that task exactly. Do not 
 - `--mode accept-edits` lets it write files without asking.
 - Give the command a long timeout (about 10 minutes) or run it in the
   background and wait for it.
-- Model names change; check `agy models`.
+- Replace `<model-id>` with an ID from `agy models`, for example
+  `gemini-4-neon-high`. Model names change often; do not reuse an old one
+  without checking the list.
+- Flags checked with agy 1.6.1: `-p`, `--model`, `--new-project`,
+  `--mode accept-edits|plan`, `--output-format text|json|stream-json`.
 - Empty output means a blocked permission. Rerun with
   `--output-format stream-json` and look for the tool call that failed.
 
