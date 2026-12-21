@@ -277,3 +277,16 @@ test("apply-templates keeps the project rules the conductor wrote in AGENTS.md",
   assert.match(text, /Do the task in the brief and nothing else\./, "the rest of the section is refreshed");
   assert.doesNotMatch(text, /Old wording/);
 });
+
+test("agy-guard never overwrites an existing backup", () => {
+  const dir = tmpDir();
+  const settings = path.join(tmpDir(), "settings.json");
+  fs.writeFileSync(settings, "{}");
+  fs.writeFileSync(`${settings}.bak`, "original");
+  const env = { AGENT_ORCHESTRA_AGY_SETTINGS: settings };
+  assert.equal(node("agy-guard.mjs", ["--project", dir], env).status, 0);
+  assert.equal(fs.readFileSync(`${settings}.bak`, "utf8"), "original");
+  const copies = fs.readdirSync(path.dirname(settings)).filter((f) => /^settings\.json\..+\.bak$/.test(f));
+  assert.equal(copies.length, 1);
+  assert.equal(fs.readFileSync(path.join(path.dirname(settings), copies[0]), "utf8"), "{}");
+});

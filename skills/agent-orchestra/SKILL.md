@@ -180,9 +180,11 @@ BOM when writing UTF-8 with `Set-Content` or `Out-File`.
   wants agy to keep running commands elsewhere, pass `--allow-commands` (only
   the `.env` rules are added; the brief and headless mode, which refuses
   commands that would ask, are then the only guard). Run it again after adding
-  a new `.env` file. The rule syntax comes from Antigravity's permissions page;
-  check the result with `agy` (interactive) and `/permissions` the first time,
-  especially on Windows, where paths look different.
+  a new `.env` file. The rules were checked with agy 1.6.1 on Windows: a
+  refused call shows up in `--output-format stream-json` as "Permission
+  denied ... Matches user-configured deny rule". To undo, restore the
+  `settings.json.bak` next to the settings file (the first backup is never
+  overwritten).
 - Limit agy to the project folder. With wide access it wandered into
   unrelated projects and used 138k tokens on a small task; limited, the same
   task took 18k. Always run it from the project root, list the allowed files

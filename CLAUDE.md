@@ -30,7 +30,10 @@ Doğrulanmış gerçekler (OpenCode 1.19.0 ile denendi): ajan dosyası
 `"*": deny` ve ardından okuma izinleri çalışıyor, `opencode run --agent <ad>`
 geçerli. agy izin kuralları (`permissions.allow|ask|deny`, `command(...)`,
 `read_file(/mutlak/yol)`, deny > ask > allow) Antigravity'nin izin sayfasından
-alındı; Buğra'nın PC'sinde henüz denenmedi. `agy` bulut ortamında kurulamıyor. Bayraklar Buğra'nın PC'sinde agy 1.6.1 ile
+alındı ve Buğra'nın PC'sinde agy 1.6.1 ile doğrulandı (21.12.2026, Windows):
+`command(*)` deny `git status`'u reddetti ("Matches user-configured deny
+rule"), `read_file(C:\...\.env)` sahte bir .env okumasını reddetti.
+Windows'ta yol ters bölüyle, mutlak yazılır. `agy` bulut ortamında kurulamıyor. Bayraklar Buğra'nın PC'sinde agy 1.6.1 ile
 doğrulandı (19.12.2026): `-p`, `--model`, `--new-project`,
 `--mode accept-edits|plan`, `--output-format text|json|stream-json`. Model
 adları sık değişiyor; skill sabit ad yerine `agy models` listesinden seçtiriyor.

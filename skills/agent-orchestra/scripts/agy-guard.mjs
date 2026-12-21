@@ -10,7 +10,8 @@
 // (or $AGENT_ORCHESTRA_AGY_SETTINGS). agy evaluates deny before ask and allow,
 // so these rules win over any allow rule. The file is global: command(*) also
 // stops agy from running commands in other projects and in interactive use.
-// Everything else in the file is kept; a .bak copy is made before writing.
+// Everything else in the file is kept. A .bak copy is made before writing; an
+// existing .bak is never overwritten (later copies get a timestamp).
 import fs from "node:fs";
 import path from "node:path";
 import { agyGuardRules, agySettingsPath, hasBom, parseArgs, readText, writeText } from "./lib.mjs";
@@ -56,7 +57,10 @@ for (const rule of missing) console.log(`  - deny ${rule}`);
 if (bom) console.log("  - remove BOM (agy ignores files that start with one)");
 if (dryRun) process.exit(0);
 
-if (raw !== null) fs.copyFileSync(file, `${file}.bak`);
+// Keep the first backup: it holds the settings from before agy-guard ever ran.
+let backup = `${file}.bak`;
+if (fs.existsSync(backup)) backup = `${file}.${new Date().toISOString().replace(/[:.]/g, "-")}.bak`;
+if (raw !== null) fs.copyFileSync(file, backup);
 settings.permissions.deny = [...deny, ...missing];
 writeText(file, `${JSON.stringify(settings, null, 2)}\n`);
-console.log(raw === null ? "  created the file" : `  updated (backup: ${file}.bak)`);
+console.log(raw === null ? "  created the file" : `  updated (backup: ${backup})`);
