@@ -19,7 +19,7 @@ işlendi; kurulum adımlarını tahmin etme, yazıya ve skill'e dayan.
 .claude-plugin/          # Claude Code plugin + marketplace manifestleri
 skills/agent-orchestra/
   SKILL.md               # YAML frontmatter + adım adım kurulum ve şef protokolü
-  scripts/               # doctor, apply-templates, fix-bom (Node.js, bağımlılıksız)
+  scripts/               # doctor, apply-templates, agy-guard, fix-bom (Node.js, bağımlılıksız)
   templates/             # AGENTS.md, CLAUDE.orchestra.md, analyst.md, claude-settings.json
   references/            # workflow.md, troubleshooting.md
 tests/                   # node:test ile script testleri
@@ -28,7 +28,9 @@ tests/                   # node:test ile script testleri
 Doğrulanmış gerçekler (OpenCode 1.19.0 ile denendi): ajan dosyası
 `.opencode/agent/analyst.md` olarak tanınıyor, `permission` haritasında
 `"*": deny` ve ardından okuma izinleri çalışıyor, `opencode run --agent <ad>`
-geçerli. `agy` bulut ortamında kurulamıyor. Bayraklar Buğra'nın PC'sinde agy 1.6.1 ile
+geçerli. agy izin kuralları (`permissions.allow|ask|deny`, `command(...)`,
+`read_file(/mutlak/yol)`, deny > ask > allow) Antigravity'nin izin sayfasından
+alındı; Buğra'nın PC'sinde henüz denenmedi. `agy` bulut ortamında kurulamıyor. Bayraklar Buğra'nın PC'sinde agy 1.6.1 ile
 doğrulandı (19.12.2026): `-p`, `--model`, `--new-project`,
 `--mode accept-edits|plan`, `--output-format text|json|stream-json`. Model
 adları sık değişiyor; skill sabit ad yerine `agy models` listesinden seçtiriyor.
