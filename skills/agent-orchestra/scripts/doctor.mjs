@@ -1,12 +1,20 @@
 #!/usr/bin/env node
 // Read-only health check for the orchestra. Changes nothing.
-// Usage: node doctor.mjs [--project <dir>] [--json]
+// Usage: node doctor.mjs [--project <dir>] [--json] [--conductor-file <path>]
 // Exit code 1 if a required item is missing.
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { MARKER_START, agySettingsPath, hasBom, parseArgs, readText } from "./lib.mjs";
+import {
+  MARKER_START,
+  agyGuardRules,
+  agySettingsPath,
+  conductorTarget,
+  hasBom,
+  parseArgs,
+  readText,
+} from "./lib.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const args = parseArgs(process.argv.slice(2));
@@ -77,11 +85,23 @@ if (!fs.existsSync(settingsFile)) {
   } else {
     add("agy", "settings.json encoding", "ok", "UTF-8 without BOM");
   }
+  let agySettings = null;
   try {
-    JSON.parse(buffer.subarray(hasBom(buffer) ? 3 : 0).toString("utf8"));
+    agySettings = JSON.parse(buffer.subarray(hasBom(buffer) ? 3 : 0).toString("utf8"));
     add("agy", "settings.json syntax", "ok", "valid JSON");
   } catch (err) {
     add("agy", "settings.json syntax", "missing", err.message, "Fix the JSON by hand");
+  }
+  if (agySettings !== null) {
+    const deny = agySettings.permissions?.deny ?? [];
+    const lackingDeny = agyGuardRules(project).filter((rule) => !deny.includes(rule));
+    add(
+      "agy",
+      "deny rules (no commands, no .env)",
+      lackingDeny.length ? "warn" : "ok",
+      lackingDeny.length ? `missing: ${lackingDeny.join(", ")}` : "enforced in agy settings",
+      `node ${path.join(here, "agy-guard.mjs")} --project ${project}`,
+    );
   }
 }
 
@@ -92,8 +112,16 @@ add("project", "Git repository", inGit === "true" ? "ok" : "missing", project, "
 const agents = readText(path.join(project, "AGENTS.md"));
 add("project", "AGENTS.md", agents?.includes(MARKER_START) ? "ok" : "missing", "rules for agy / OpenCode", `node ${path.join(here, "apply-templates.mjs")}`);
 
-const claudeMd = readText(path.join(project, "CLAUDE.md"));
-add("project", "CLAUDE.md orchestra section", claudeMd?.includes(MARKER_START) ? "ok" : "missing", "conductor instructions", `node ${path.join(here, "apply-templates.mjs")}`);
+const conductor = conductorTarget(project, args["conductor-file"]);
+const conductorText = readText(path.join(project, conductor.rel));
+const conductorOk = conductorText !== null && (conductor.rel !== "CLAUDE.md" || conductorText.includes(MARKER_START));
+add(
+  "project",
+  "Conductor instructions",
+  conductorOk ? "ok" : "missing",
+  `${conductor.rel} (${conductor.reason})`,
+  `node ${path.join(here, "apply-templates.mjs")}`,
+);
 
 const analyst = readText(path.join(project, ".opencode", "agent", "analyst.md"));
 if (analyst === null) {
@@ -104,15 +132,27 @@ if (analyst === null) {
   add("project", "OpenCode analyst agent", "ok", firstLine(analyst.match(/^model:.*$/m)[0]));
 }
 
-let allow = [];
+let permissions = {};
 try {
-  allow = JSON.parse(readText(path.join(project, ".claude", "settings.json")) ?? "{}").permissions?.allow ?? [];
+  permissions = JSON.parse(readText(path.join(project, ".claude", "settings.json")) ?? "{}").permissions ?? {};
 } catch {
   // reported below as missing
 }
-const needed = ["Bash(agy -p:*)", "Bash(opencode run:*)"];
-const lacking = needed.filter((rule) => !allow.includes(rule));
-add("project", ".claude/settings.json permissions", lacking.length ? "missing" : "ok", lacking.length ? `missing: ${lacking.join(", ")}` : "agy and opencode allowed", `node ${path.join(here, "apply-templates.mjs")}`);
+const wanted = JSON.parse(readText(path.join(here, "..", "templates", "claude-settings.json")));
+const lacking = ["allow", "deny"].flatMap((key) =>
+  wanted.permissions[key].filter((rule) => !(permissions[key] ?? []).includes(rule)),
+);
+const outdated = (permissions.allow ?? []).filter((rule) => wanted.replaces.includes(rule));
+let permDetail = "agy and opencode allowed, narrowly";
+if (lacking.length) permDetail = `missing: ${lacking.join(", ")}`;
+if (outdated.length) permDetail += `; too broad: ${outdated.join(", ")}`;
+add(
+  "project",
+  ".claude/settings.json permissions",
+  lacking.length || outdated.length ? "missing" : "ok",
+  permDetail,
+  `node ${path.join(here, "apply-templates.mjs")}`,
+);
 
 // Output
 const failed = results.some((r) => r.status === "missing");

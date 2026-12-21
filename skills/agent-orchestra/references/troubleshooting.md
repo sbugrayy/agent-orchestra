@@ -58,8 +58,18 @@ Its permissions are not applied. Check:
 ## Claude Code asks for permission on every agy or opencode call
 
 The allow rules are in `.claude/settings.json` but not loaded. Restart Claude
-Code. Check the call starts exactly with `agy -p` or `opencode run`; the
-rules match on the start of the command.
+Code. The rules are narrow on purpose and match the start of the command:
+agy calls must start exactly with `agy -p "Read .orchestra/tasks/`, analyst
+calls with `opencode run --agent analyst`. Anything else asks, and agy calls
+with `--dangerously-skip-permissions` or `--mode auto` are refused.
+
+## agy refuses a command or a `.env` read
+
+That is `agy-guard.mjs` working: it denied `command(*)` and the project's
+`.env` files in agy's settings. Change the brief so the step is not needed;
+the conductor runs commands itself. To undo, remove the rules from
+`permissions.deny` in agy's settings (a `.bak` copy of the previous file is
+next to it).
 
 ## Tests pass but the app does not work
 

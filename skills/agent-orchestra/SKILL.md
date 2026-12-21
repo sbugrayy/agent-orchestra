@@ -38,6 +38,7 @@ Node.js. Call them as `node <this-skill-dir>/scripts/<name>.mjs`.
 | `doctor.mjs [--project DIR] [--json]` | Read-only check of tools, logins, agy settings and project files |
 | `apply-templates.mjs [--project DIR] [--dry-run] [--force]` | Adds the orchestra files to a project. Safe to run again |
 | `fix-bom.mjs [FILE] [--check]` | Removes the invisible BOM that makes agy ignore its settings |
+| `agy-guard.mjs [--project DIR] [--dry-run] [--allow-commands]` | Adds deny rules to agy's settings: no terminal commands, no reading the project's `.env` files |
 
 ## Setup
 
@@ -49,7 +50,7 @@ Copy this checklist and tick items off as you go:
 - [ ] 3. User signs in to OpenCode (NVIDIA) and agy (Google)
 - [ ] 4. Pick a working NVIDIA model for the analyst
 - [ ] 5. Add the orchestra files to the project
-- [ ] 6. Make agy's settings readable
+- [ ] 6. Make agy's settings readable and enforce its rules
 - [ ] 7. Smoke tests
 - [ ] 8. Show the user how to work with it
 ```
@@ -123,20 +124,34 @@ sections:
 - `AGENTS.md`: rules for agy and OpenCode. agy reads `AGENTS.md`, not
   `RULES.md`. Then fill in its "Project rules" part yourself from what you
   know about the project: stack, folder layout, style, build and test
-  commands, files never to touch.
-- `CLAUDE.md`: your own instructions as conductor (how to brief, call and
-  review the workers).
+  commands, files never to touch. Later runs refresh the rest of the
+  section but keep what you wrote there.
+- Conductor instructions (how to brief, call and review the workers). If
+  the project has no `CLAUDE.md`, one is created with them. If its
+  `CLAUDE.md` already has the marked section, that is updated. Otherwise the
+  project's own `CLAUDE.md` is never touched: the instructions go to a file
+  that `CLAUDE.md` links to and whose name contains "orchestra" (or
+  "orkestra"), or else to `ORCHESTRA.md`. Pick the file yourself with
+  `--conductor-file docs/orchestra.md`. Then add one line to `CLAUDE.md`, in
+  the language `CLAUDE.md` is written in, that links to the file and says when
+  to read it.
+- If the project is not in English, you may translate the conductor file.
+  Delete its two `agent-orchestra` marker lines when you do: the script then
+  treats it as the project's own copy and never overwrites or re-adds it.
 - `.opencode/agent/analyst.md`: the read-only analyst. Everything is denied
   except read, glob, grep and list; `.env` files cannot be read.
-- `.claude/settings.json`: allow rules so you can call `agy -p`,
-  `opencode run` and friends without a prompt every time. Existing settings
-  are kept.
+- `.claude/settings.json`: narrow allow rules so you can run agy on a task
+  brief (`agy -p "Read .orchestra/tasks/...`) and the `analyst` agent
+  (`opencode run --agent analyst ...`) without a prompt every time, plus deny
+  rules for `--dangerously-skip-permissions` and `--mode auto` on agy. Older,
+  broader rules such as `Bash(agy -p:*)` are removed. Existing settings are
+  kept.
 - `.gitignore`: ignores `.orchestra/`, where task briefs and reports go.
 
 If Claude Code still asks for permission on every call, restart it so it
 reloads the settings.
 
-### 6. Make agy's settings readable
+### 6. Make agy's settings readable and enforce its rules
 
 agy reads its permissions from `~/.gemini/antigravity-cli/settings.json`.
 If that file starts with a BOM (an invisible byte-order mark), agy silently
@@ -149,6 +164,25 @@ BOM when writing UTF-8 with `Set-Content` or `Out-File`.
   backup first).
 - In non-interactive mode agy gives no warning about a broken settings file.
   Running `agy` with no arguments shows a "Settings Error" if it is broken.
+- Enforce the brief's rules in agy's own settings, so they hold even if agy
+  ignores the prompt. Explain to the user first, and get their OK: the file
+  is global, so `command(*)` also stops agy from running commands in their
+  other projects and in interactive use. Then:
+
+  ```bash
+  node <this-skill-dir>/scripts/agy-guard.mjs --dry-run
+  node <this-skill-dir>/scripts/agy-guard.mjs
+  ```
+
+  It adds `command(*)` and `read_file(<absolute path>)` for each `.env` file
+  in the project (not `.env.example`) to `permissions.deny`. agy checks deny
+  before ask and allow, and denying a read also blocks writing. If the user
+  wants agy to keep running commands elsewhere, pass `--allow-commands` (only
+  the `.env` rules are added; the brief and headless mode, which refuses
+  commands that would ask, are then the only guard). Run it again after adding
+  a new `.env` file. The rule syntax comes from Antigravity's permissions page;
+  check the result with `agy` (interactive) and `/permissions` the first time,
+  especially on Windows, where paths look different.
 - Limit agy to the project folder. With wide access it wandered into
   unrelated projects and used 138k tokens on a small task; limited, the same
   task took 18k. Always run it from the project root, list the allowed files
@@ -164,7 +198,10 @@ BOM when writing UTF-8 with `Set-Content` or `Out-File`.
    `CLAUDE.md` section, with one harmless change to one file, run it, and
    check `git status --porcelain` shows only that file and the report. Then
    undo it with `git checkout -- <file>`.
-3. Run `doctor.mjs` again. Everything should be `[ok]`.
+3. If you ran `agy-guard.mjs`, check agy cannot run commands: a brief that
+   asks it to run `git status` must end with the command refused (rerun with
+   `--output-format stream-json` to see it) and no other change.
+4. Run `doctor.mjs` again. Everything should be `[ok]`.
 
 ### 8. Hand over
 

@@ -57,11 +57,19 @@ sohbete ya da projeye girmez.
 Projene şunlar eklenir:
 
 - `AGENTS.md`: `agy` ve OpenCode'un uyacağı kurallar
-- `CLAUDE.md`: şefin görev dağıtma ve denetleme talimatları
+- `CLAUDE.md`: şefin görev dağıtma ve denetleme talimatları. Projende kendi
+  `CLAUDE.md`'n varsa ona dokunulmaz; talimatlar `ORCHESTRA.md`'ye (ya da
+  `CLAUDE.md`'nin bağlantı verdiği orkestra dosyasına) yazılır, `CLAUDE.md`'ye
+  kendi dilinde tek satırlık bağlantı eklenir
 - `.opencode/agent/analyst.md`: yazamayan, komut çalıştıramayan, internete
   çıkamayan analist
-- `.claude/settings.json`: şefin `agy` ve `opencode` komutlarını her
-  seferinde onay sormadan çalıştırabilmesi için izinler
+- `.claude/settings.json`: şefin yalnız görev brifiyle `agy -p` ve yalnız
+  `analyst` ajanıyla `opencode run` çalıştırabilmesi için dar izinler; `agy`'nin
+  izin atlatan bayrakları yasak
+
+Onayınla `agy-guard.mjs`, `agy`'nin kendi ayar dosyasına komut çalıştırma ve
+projenin `.env` dosyalarını okuma yasağını yazar; böylece kural yalnız istemde
+kalmaz.
 
 Kurulumda bilmen gereken tuzaklar (BOM, `--new-project`, boş cevaplar) da
 skill'in içinde. Ayrıntı: [sorun giderme](skills/agent-orchestra/references/troubleshooting.md).

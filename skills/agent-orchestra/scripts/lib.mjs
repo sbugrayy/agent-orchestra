@@ -53,3 +53,86 @@ export function parseArgs(argv) {
   }
   return args;
 }
+
+// Finds the orchestra section between the markers. Returns
+// { start, end } (end is just past MARKER_END), null when there is no
+// section, or { error } when the markers are broken or repeated.
+export function findSection(text) {
+  const starts = text.split(MARKER_START).length - 1;
+  const ends = text.split(MARKER_END).length - 1;
+  if (starts === 0 && ends === 0) return null;
+  const start = text.indexOf(MARKER_START);
+  const end = text.indexOf(MARKER_END);
+  if (starts !== 1 || ends !== 1 || end < start) {
+    return { error: `expected one "${MARKER_START}" followed by one "${MARKER_END}", found ${starts} and ${ends}` };
+  }
+  return { start, end: end + MARKER_END.length };
+}
+
+// Markdown files that CLAUDE.md links to and that look like conductor
+// instructions: they hold the orchestra markers or have "orchestra"
+// (or the Turkish "orkestra") in their name. Paths are relative to the project.
+export function linkedConductorFiles(project) {
+  const claudeMd = readText(path.join(project, "CLAUDE.md"));
+  if (claudeMd === null) return [];
+  const found = [];
+  for (const match of claudeMd.matchAll(/\]\(<?([^)>#\s]+\.md)>?(?:#[^)]*)?\)/g)) {
+    const rel = path.normalize(match[1]);
+    if (path.isAbsolute(rel) || rel.startsWith("..") || found.includes(rel)) continue;
+    const text = readText(path.join(project, rel));
+    if (text === null) continue;
+    if (text.includes(MARKER_START) || /orche?stra|orkestra/i.test(path.basename(rel))) found.push(rel);
+  }
+  return found;
+}
+
+// Where the conductor instructions live, or should go. Returns { rel, reason }.
+// Order: an explicit --conductor-file, a linked file from CLAUDE.md,
+// CLAUDE.md itself when it is new or already has the section, else ORCHESTRA.md.
+// Never returns an existing CLAUDE.md without markers: appending an English
+// section to the user's own CLAUDE.md is what this avoids.
+export function conductorTarget(project, explicit) {
+  if (explicit) return { rel: path.normalize(explicit), reason: "given with --conductor-file" };
+  const linked = linkedConductorFiles(project);
+  if (linked.length > 0) {
+    const withMarkers = linked.find((rel) => readText(path.join(project, rel)).includes(MARKER_START));
+    return { rel: withMarkers ?? linked[0], reason: "linked from CLAUDE.md" };
+  }
+  const claudeMd = readText(path.join(project, "CLAUDE.md"));
+  if (claudeMd === null) return { rel: "CLAUDE.md", reason: "new CLAUDE.md" };
+  if (findSection(claudeMd) !== null) return { rel: "CLAUDE.md", reason: "CLAUDE.md has the section" };
+  return { rel: "ORCHESTRA.md", reason: "CLAUDE.md is the project's own; kept untouched" };
+}
+
+const ENV_SKIP_DIRS = new Set([".git", "node_modules", ".venv", "venv", "vendor", "dist", "build", ".next", "target"]);
+const ENV_TEMPLATE = /\.(example|sample|template|dist)$/i;
+
+// Absolute paths of the project's .env files (not .env.example and friends),
+// plus <project>/.env even if it does not exist yet. Searches 4 levels deep.
+export function projectEnvFiles(project, maxDepth = 4) {
+  const found = new Set([path.join(project, ".env")]);
+  const walk = (dir, depth) => {
+    let entries;
+    try {
+      entries = fs.readdirSync(dir, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const entry of entries) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        if (depth < maxDepth && !ENV_SKIP_DIRS.has(entry.name)) walk(full, depth + 1);
+      } else if (/^\.env(\..+)?$/.test(entry.name) && !ENV_TEMPLATE.test(entry.name)) {
+        found.add(full);
+      }
+    }
+  };
+  walk(project, 0);
+  return [...found].sort();
+}
+
+// The deny rules agy-guard.mjs puts in agy's settings for a project.
+export function agyGuardRules(project, { allowCommands = false } = {}) {
+  const rules = projectEnvFiles(project).map((file) => `read_file(${file})`);
+  return allowCommands ? rules : ["command(*)", ...rules];
+}
