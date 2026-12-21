@@ -42,19 +42,22 @@ the context is never lost in shell quoting, and the brief stays as a record.
 ## Calling agy
 
 ```bash
-agy -p "Read .orchestra/tasks/<id>.json and carry out that task exactly. Do not run any terminal commands; only read and write files." --model <model-id> --new-project --mode accept-edits
+agy -p "Read .orchestra/tasks/<id>.json and carry out that task exactly. Do not run any terminal commands; only read and write files." --model <model-id> --new-project --mode accept-edits --settings '{"permissions":{"deny":["command(*)"]}}'
 ```
 
 - Run from the project root.
 - `--new-project` every time, so agy does not reuse memory of another project.
 - `--mode accept-edits` lets it write files without asking.
+- `--settings '{"permissions":{"deny":["command(*)"]}}'` forbids terminal
+  commands for this run only; agy's global settings stay as they are.
 - Give the command a long timeout (about 10 minutes) or run it in the
   background and wait for it.
 - Replace `<model-id>` with an ID from `agy models`, for example
   `gemini-4-neon-high`. Model names change often; do not reuse an old one
   without checking the list.
 - Flags checked with agy 1.6.1: `-p`, `--model`, `--new-project`,
-  `--mode accept-edits|plan`, `--output-format text|json|stream-json`.
+  `--mode accept-edits|plan`, `--output-format text|json|stream-json`,
+  `--settings <json>`.
 - Empty output means a blocked permission. Rerun with
   `--output-format stream-json` and look for the tool call that failed.
 

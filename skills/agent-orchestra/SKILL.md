@@ -38,7 +38,7 @@ Node.js. Call them as `node <this-skill-dir>/scripts/<name>.mjs`.
 | `doctor.mjs [--project DIR] [--json]` | Read-only check of tools, logins, agy settings and project files |
 | `apply-templates.mjs [--project DIR] [--dry-run] [--force]` | Adds the orchestra files to a project. Safe to run again |
 | `fix-bom.mjs [FILE] [--check]` | Removes the invisible BOM that makes agy ignore its settings |
-| `agy-guard.mjs [--project DIR] [--dry-run] [--allow-commands]` | Adds deny rules to agy's settings: no terminal commands, no reading the project's `.env` files |
+| `agy-guard.mjs [--project DIR] [--dry-run] [--deny-commands]` | Adds deny rules to agy's settings so it cannot read the project's `.env` files |
 
 ## Setup
 
@@ -164,25 +164,34 @@ BOM when writing UTF-8 with `Set-Content` or `Out-File`.
   backup first).
 - In non-interactive mode agy gives no warning about a broken settings file.
   Running `agy` with no arguments shows a "Settings Error" if it is broken.
-- Enforce the brief's rules in agy's own settings, so they hold even if agy
-  ignores the prompt. Explain to the user first, and get their OK: the file
-  is global, so `command(*)` also stops agy from running commands in their
-  other projects and in interactive use. Then:
+- Enforce the brief's rules outside the prompt, so they hold even if agy
+  ignores it:
+  - No terminal commands: every orchestra call passes
+    `--settings '{"permissions":{"deny":["command(*)"]}}'`. The rule applies
+    to that run only and is not written to disk, so agy keeps working
+    normally in the user's other projects. (Headless `-p` runs also refuse
+    any command that would ask, but that depends on the user's allow rules.)
+  - No `.env`: explain to the user, get their OK, then run
 
-  ```bash
-  node <this-skill-dir>/scripts/agy-guard.mjs --dry-run
-  node <this-skill-dir>/scripts/agy-guard.mjs
-  ```
+    ```bash
+    node <this-skill-dir>/scripts/agy-guard.mjs --dry-run
+    node <this-skill-dir>/scripts/agy-guard.mjs
+    ```
 
-  It adds `command(*)` and `read_file(<absolute path>)` for each `.env` file
-  in the project (not `.env.example`) to `permissions.deny`. agy checks deny
-  before ask and allow, and denying a read also blocks writing. If the user
-  wants agy to keep running commands elsewhere, pass `--allow-commands` (only
-  the `.env` rules are added; the brief and headless mode, which refuses
-  commands that would ask, are then the only guard). Run it again after adding
-  a new `.env` file. The rule syntax comes from Antigravity's permissions page;
-  check the result with `agy` (interactive) and `/permissions` the first time,
-  especially on Windows, where paths look different.
+    It adds `read_file(<absolute path>)` for each `.env` file in the project
+    (not `.env.example`) to `permissions.deny` in agy's global settings. agy
+    checks deny before ask and allow, and denying a read also blocks writing.
+    Run it again after adding a new `.env` file. `--deny-commands` also adds
+    `command(*)` there, which stops agy running commands everywhere,
+    including interactive use; only do that if the user asks.
+  - Both were checked with agy 1.6.1 on Windows: a refused call shows up in
+    `--output-format stream-json` as "Permission denied ... Matches
+    user-configured deny rule". Windows paths are absolute with backslashes.
+    To undo, restore the `settings.json.bak` next to the settings file (the
+    first backup is never overwritten).
+  - In Windows PowerShell 5.1, double quotes inside a native command's
+    argument can be lost; if agy reports invalid settings JSON there, run the
+    call from Git Bash or PowerShell 7+.
 - Limit agy to the project folder. With wide access it wandered into
   unrelated projects and used 138k tokens on a small task; limited, the same
   task took 18k. Always run it from the project root, list the allowed files
@@ -198,9 +207,11 @@ BOM when writing UTF-8 with `Set-Content` or `Out-File`.
    `CLAUDE.md` section, with one harmless change to one file, run it, and
    check `git status --porcelain` shows only that file and the report. Then
    undo it with `git checkout -- <file>`.
-3. If you ran `agy-guard.mjs`, check agy cannot run commands: a brief that
-   asks it to run `git status` must end with the command refused (rerun with
-   `--output-format stream-json` to see it) and no other change.
+3. Check agy cannot run commands: in a scratch folder without an
+   `AGENTS.md` (otherwise agy refuses on its own and the setting is not
+   tested), run a brief that asks it to run `git status`, with the
+   `--settings` flag and `--output-format stream-json`. The command must be
+   refused by the deny rule.
 4. Run `doctor.mjs` again. Everything should be `[ok]`.
 
 ### 8. Hand over
@@ -223,15 +234,16 @@ detail in [references/workflow.md](references/workflow.md). In short:
    `.orchestra/tasks/<id>.json`, then run:
 
    ```bash
-   agy -p "Read .orchestra/tasks/<id>.json and carry out that task exactly. Do not run any terminal commands; only read and write files." --model <model-id> --new-project --mode accept-edits
+   agy -p "Read .orchestra/tasks/<id>.json and carry out that task exactly. Do not run any terminal commands; only read and write files." --model <model-id> --new-project --mode accept-edits --settings '{"permissions":{"deny":["command(*)"]}}'
    ```
 
-   Always `--new-project`. Allow up to 10 minutes. Replace `<model-id>` with
+   Always `--new-project` and the `--settings` deny rule. Allow up to 10
+   minutes. Replace `<model-id>` with
    an ID from `agy models`, for example `gemini-4-neon-high`. Model names
    change often, so never copy one from an old brief; pick from the list and
    prefer one that has worked in this project before. Flags checked with
    agy 1.6.1: `-p`, `--model`, `--new-project`, `--mode accept-edits|plan`,
-   `--output-format text|json|stream-json`. `--output-format json` also
+   `--output-format text|json|stream-json`, `--settings <json>`. `--output-format json` also
    reports duration and token usage.
 3. Review: only allowed files changed, the diff matches the report, lint and
    tests pass, untested paths checked.

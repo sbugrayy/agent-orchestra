@@ -132,7 +132,9 @@ export function projectEnvFiles(project, maxDepth = 4) {
 }
 
 // The deny rules agy-guard.mjs puts in agy's settings for a project.
-export function agyGuardRules(project, { allowCommands = false } = {}) {
+// command(*) only with denyCommands: the file is global, and orchestra calls
+// deny commands per run with --settings instead.
+export function agyGuardRules(project, { denyCommands = false } = {}) {
   const rules = projectEnvFiles(project).map((file) => `read_file(${file})`);
-  return allowCommands ? rules : ["command(*)", ...rules];
+  return denyCommands ? ["command(*)", ...rules] : rules;
 }

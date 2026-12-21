@@ -97,7 +97,7 @@ if (!fs.existsSync(settingsFile)) {
     const lackingDeny = agyGuardRules(project).filter((rule) => !deny.includes(rule));
     add(
       "agy",
-      "deny rules (no commands, no .env)",
+      "deny rules (no .env)",
       lackingDeny.length ? "warn" : "ok",
       lackingDeny.length ? `missing: ${lackingDeny.join(", ")}` : "enforced in agy settings",
       `node ${path.join(here, "agy-guard.mjs")} --project ${project}`,

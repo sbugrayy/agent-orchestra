@@ -131,6 +131,23 @@ test("doctor flags a BOM in agy settings and reports project status as JSON", ()
 });
 
 // Issue 1: the brief's "no commands, no .env" rules are enforced in agy's settings.
+test("agy-guard leaves commands alone by default, so agy keeps working in other projects", () => {
+  const dir = tmpDir();
+  const settings = path.join(tmpDir(), "settings.json");
+  fs.writeFileSync(settings, "{}");
+  assert.equal(node("agy-guard.mjs", ["--project", dir], { AGENT_ORCHESTRA_AGY_SETTINGS: settings }).status, 0);
+  assert.deepEqual(JSON.parse(fs.readFileSync(settings, "utf8")).permissions.deny, [`read_file(${path.join(dir, ".env")})`]);
+});
+
+test("the orchestra's agy call denies commands for that run only", () => {
+  const dir = tmpDir();
+  node("apply-templates.mjs", ["--project", dir]);
+  const call = fs.readFileSync(path.join(dir, "CLAUDE.md"), "utf8").match(/^ *agy -p .*$/m)[0].trim();
+  assert.ok(call.startsWith('agy -p "Read .orchestra/tasks/'), "must match the narrow Claude Code allow rule");
+  const json = call.match(/--settings '([^']+)'/)[1];
+  assert.deepEqual(JSON.parse(json).permissions.deny, ["command(*)"]);
+});
+
 test("agy-guard adds deny rules for commands and the project's .env files, keeping the rest", () => {
   const dir = tmpDir();
   fs.mkdirSync(path.join(dir, "apps", "api"), { recursive: true });
@@ -144,7 +161,7 @@ test("agy-guard adds deny rules for commands and the project's .env files, keepi
     Buffer.concat([BOM, Buffer.from(JSON.stringify({ theme: "dark", permissions: { allow: ["command(git status)"], deny: ["command(sudo)"] } }))]),
   );
   const env = { AGENT_ORCHESTRA_AGY_SETTINGS: settings };
-  const res = node("agy-guard.mjs", ["--project", dir], env);
+  const res = node("agy-guard.mjs", ["--project", dir, "--deny-commands"], env);
   assert.equal(res.status, 0, res.stderr);
   const raw = fs.readFileSync(settings);
   assert.ok(!raw.subarray(0, 3).equals(BOM), "agy ignores settings with a BOM");
@@ -158,11 +175,11 @@ test("agy-guard adds deny rules for commands and the project's .env files, keepi
     `read_file(${path.join(dir, "apps", "api", ".env.local")})`,
   ]);
   assert.ok(fs.existsSync(`${settings}.bak`));
-  const again = node("agy-guard.mjs", ["--project", dir], env);
+  const again = node("agy-guard.mjs", ["--project", dir, "--deny-commands"], env);
   assert.match(again.stdout, /unchanged/);
   assert.equal(fs.readFileSync(settings, "utf8"), raw.toString("utf8"));
   const report = JSON.parse(node("doctor.mjs", ["--project", dir, "--json"], env).stdout);
-  assert.equal(report.results.find((r) => r.name === "deny rules (no commands, no .env)").status, "ok");
+  assert.equal(report.results.find((r) => r.name === "deny rules (no .env)").status, "ok");
 });
 
 test("agy-guard --dry-run and broken JSON write nothing", () => {
@@ -276,4 +293,17 @@ test("apply-templates keeps the project rules the conductor wrote in AGENTS.md",
   assert.match(text, /- Stack: pnpm monorepo\.\n- Never touch the VPS\.\n<!-- agent-orchestra:end -->/);
   assert.match(text, /Do the task in the brief and nothing else\./, "the rest of the section is refreshed");
   assert.doesNotMatch(text, /Old wording/);
+});
+
+test("agy-guard never overwrites an existing backup", () => {
+  const dir = tmpDir();
+  const settings = path.join(tmpDir(), "settings.json");
+  fs.writeFileSync(settings, "{}");
+  fs.writeFileSync(`${settings}.bak`, "original");
+  const env = { AGENT_ORCHESTRA_AGY_SETTINGS: settings };
+  assert.equal(node("agy-guard.mjs", ["--project", dir], env).status, 0);
+  assert.equal(fs.readFileSync(`${settings}.bak`, "utf8"), "original");
+  const copies = fs.readdirSync(path.dirname(settings)).filter((f) => /^settings\.json\..+\.bak$/.test(f));
+  assert.equal(copies.length, 1);
+  assert.equal(fs.readFileSync(path.join(path.dirname(settings), copies[0]), "utf8"), "{}");
 });

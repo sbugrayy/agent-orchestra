@@ -65,11 +65,12 @@ with `--dangerously-skip-permissions` or `--mode auto` are refused.
 
 ## agy refuses a command or a `.env` read
 
-That is `agy-guard.mjs` working: it denied `command(*)` and the project's
-`.env` files in agy's settings. Change the brief so the step is not needed;
-the conductor runs commands itself. To undo, remove the rules from
-`permissions.deny` in agy's settings (a `.bak` copy of the previous file is
-next to it).
+That is working as intended: the orchestra call denies `command(*)` with
+`--settings`, and `agy-guard.mjs` denied the project's `.env` files in agy's
+settings. Change the brief so the step is not needed;
+the conductor runs commands itself. To undo the `.env` rules, remove them
+from `permissions.deny` in agy's settings (a `.bak` copy of the previous file
+is next to it).
 
 ## Tests pass but the app does not work
 
