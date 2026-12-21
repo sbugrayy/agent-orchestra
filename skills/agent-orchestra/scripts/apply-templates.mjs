@@ -29,12 +29,17 @@ let failed = false;
 
 // The "### Project rules" part of a section is written by the conductor for
 // each project. When refreshing a section, keep the project's version of it.
-const PROJECT_RULES = "\n### Project rules\n";
+const PROJECT_RULES = /\r?\n### Project rules\r?\n/;
 function keepProjectRules(oldSection, newSection) {
-  const oldAt = oldSection.indexOf(PROJECT_RULES);
-  const newAt = newSection.indexOf(PROJECT_RULES);
+  const oldAt = oldSection.search(PROJECT_RULES);
+  const newAt = newSection.search(PROJECT_RULES);
   if (oldAt === -1 || newAt === -1) return newSection;
   return newSection.slice(0, newAt) + oldSection.slice(oldAt);
+}
+
+// Templates may be checked out with CRLF (Git on Windows); always use LF.
+function readTemplate(name) {
+  return readText(path.join(templates, name)).replace(/\r\n/g, "\n");
 }
 
 // Inserts or replaces the marked orchestra section of a Markdown file.
@@ -42,7 +47,7 @@ function keepProjectRules(oldSection, newSection) {
 // When false, such a file is treated as a customised or translated copy and kept.
 function upsertSection(rel, templateName, title, { appendIfUnmarked = true } = {}) {
   const target = path.join(project, rel);
-  const section = readText(path.join(templates, templateName)).trim();
+  const section = readTemplate(templateName).trim();
   const current = readText(target);
 
   if (current === null) {
@@ -83,7 +88,7 @@ function copyIfMissing(rel, templateName) {
     actions.push(`kept existing ${rel} (use --force to overwrite)`);
     return;
   }
-  write(rel, readText(path.join(templates, templateName)));
+  write(rel, readTemplate(templateName));
   actions.push(`${existed ? "overwrote" : "created"} ${rel}`);
 }
 
